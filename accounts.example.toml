@@ -1,0 +1,22 @@
+# Copy to accounts.toml. Each alias is unique and becomes a tool namespace.
+# Enable only the accounts you want; repeat blocks for additional accounts.
+[accounts.bluesky_personal]
+provider = "bluesky"
+enabled = false
+env_file = ".env.bluesky_personal"
+tools = ["bluesky_author_feed", "bluesky_notifications", "bluesky_timeline", "bluesky_conversations", "bluesky_messages"]
+
+[accounts.mastodon_personal]
+provider = "mastodon"
+enabled = false
+env_file = ".env.mastodon_personal"
+tools = ["mastodon_notifications", "mastodon_home", "mastodon_conversations"]
+
+# Bring your own trusted, digest-pinned Streamable HTTP MCP container:
+# [accounts.slack_work]
+# provider = "mcp"
+# enabled = false
+# image = "registry.example/server@sha256:<64 hex digits>"
+# port = 3000
+# env_file = ".env.slack_work"
+# tools = ["explicit_read_only_tool_name"]

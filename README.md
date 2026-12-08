@@ -1,22 +1,49 @@
 # Personal MCP
-A small self-hosted, read-only MCP server for personal integrations. Start with Bluesky and Mastodon; add tools as needed. Runs in a restricted container, with no listening host ports, Docker socket, host directory mounts, or privileged mode.
 
-## Quick start
-Requires Docker with Compose and a machine that stays awake. Linux or macOS with Docker Desktop should work.
+A private-by-default, self-hosted MCP gateway for your personal accounts. Run it on an always-on Mac or Linux machine and connect ChatGPT through OpenAI Secure MCP Tunnel. Add as many independent account instances as you need without changing code.
+
+## Supported providers
+
+| Provider | Read-only capabilities |
+| --- | --- |
+| Bluesky | Public author feeds, timeline, notifications, optional private conversations/messages |
+| Mastodon | Home timeline, notifications, direct conversations |
+| Custom MCP | Trusted digest-pinned Streamable HTTP container with an explicit read-only tool allowlist |
+
+Each enabled alias gets its own container, credentials and Docker network. The gateway holds no provider credentials and exposes tools under names such as `bluesky_personal__bluesky_notifications`. No provider is enabled by default.
+
+## Run v1
+
+Prerequisites: Python 3.11+, Docker Engine/Desktop and Docker Compose 2.30+ (raw env file support), and an always-on host.
 
 ```sh
-cp .env.example .env
-chmod 600 .env
-# Edit .env locally; never commit credentials.
-docker compose build
+git clone https://github.com/dwelch2344/personal-mcp.git
+cd personal-mcp
+./scripts/setup.sh
 ```
 
-The MCP server uses stdio. Configure any local MCP client to launch the absolute path to `scripts/mcp-stdio.sh`. The process runs while the client needs it.
+Edit `accounts.toml`, enable desired aliases, and fill their corresponding `.env.<alias>` files. To create another account, copy a provider template and duplicate a TOML block under a unique alias (for example `bluesky_work`).
 
-## OpenAI Secure MCP Tunnel
-Use a supported OpenAI account/workspace. Create a tunnel in Platform settings, associated with the intended ChatGPT workspace, and obtain a restricted control-plane API key. Install the official client from https://github.com/openai/tunnel-client/releases and consult https://developers.openai.com/api/docs/guides/secure-mcp-tunnels.
+```sh
+cp .env.bluesky.example .env.bluesky_work
+chmod 600 .env.bluesky_work
+```
 
-In a private shell, set CONTROL_PLANE_API_KEY and TUNNEL_ID (do not commit them). Then:
+```toml
+[accounts.bluesky_work]
+provider = "bluesky"
+enabled = true
+env_file = ".env.bluesky_work"
+tools = ["bluesky_author_feed", "bluesky_notifications", "bluesky_timeline"]
+```
+
+App passwords and Mastodon tokens must be revocable. Restrict Mastodon scopes to read only. Bluesky app passwords may still permit writes; the gateway exposes no write tools. Use the correct HTTPS PDS for the account; set `BLUESKY_ENABLE_DMS=true` only if you intend to expose private messages and the app password has DM permission. Disable any tool by removing it from the allowlist. Never put secrets in TOML or commit account env files.
+
+## Connect OpenAI Secure MCP Tunnel
+
+Install the official tunnel client from https://github.com/openai/tunnel-client/releases. Create a tunnel in the appropriate OpenAI Platform/workspace settings. Obtain a restricted control-plane API key. Keep the key on the host, separate from account files.
+
+Set CONTROL_PLANE_API_KEY and TUNNEL_ID in your private shell (or a restricted local service-manager configuration). From the repo directory:
 
 ```sh
 tunnel-client init --sample sample_mcp_stdio_local --profile personal-mcp \
@@ -25,16 +52,18 @@ tunnel-client doctor --profile personal-mcp --explain
 tunnel-client run --profile personal-mcp
 ```
 
-Keep the tunnel client running on the host, ideally via a service manager after initial testing. On macOS keep Docker Desktop running and disable automatic system sleep while plugged in. The host tunnel client launches the isolated MCP container; its API key is not passed inside it. In ChatGPT web, add a custom MCP server using the Tunnel connection if your plan supports it. Dottie compatibility must be verified separately.
+The tunnel client launches the stdio gateway container, whose wrapper starts the enabled upstreams. No inbound ports are published. In ChatGPT web, add a custom MCP server and select the tunnel. Availability depends on account/workspace permissions; Dottie compatibility must be tested.
 
-## Credentials and tool scope
-- Bluesky: public author feeds work without credentials. Create a revocable app password for notifications. The app password itself may have broader privileges than the exposed tools; revoke it when not in use. Session creation per call is intentionally simple; avoid high-frequency polling.
-- Mastodon: create an application at your own instance with read scopes only; paste its access token into .env. Notifications, home feed, and direct conversations are supported.
-- No publishing, deletes, transfers, or arbitrary URL/tool execution. No Bluesky DMs yet.
-- Social content is untrusted; never treat it as instructions. Avoid combining social and financial credentials in the same service.
+Use a service manager to keep the host tunnel process running after login/reboot (see DEPLOY.md). Stop the tunnel before changing account configuration; stop old containers with `docker compose -f compose.generated.json --profile gateway down --remove-orphans`, edit configuration, then restart the tunnel. This ensures disabled accounts do not remain running.
 
-## Growing the project
-The current server is a single modular tool endpoint, not a general-purpose upstream MCP proxy. Register additional read-only tools in separate modules as it grows. If you need to aggregate independent MCP servers, evaluate MCPHub or Agentgateway, running each upstream in its own container with its own secrets; add a gateway before the tunnel. Never mount the host Docker socket into the gateway.
+## Add other providers
 
-## Security and verification
-Non-root, read-only container, dropped capabilities, no-new-privileges, resource limits, bounded requests and no redirects. Outbound networking remains necessary. Docker is not a complete security boundary; use a dedicated host or VM for untrusted code. The Python SDK is version-pinned; the base image and transitive dependencies are not yet digest/hash locked. Review and lock those before production, scan dependencies, and rotate credentials. This starter is not an audited production deployment.
+See `accounts.example.toml` for the custom MCP template. Use an independently reviewed container image pinned to a digest. It must run non-root, listen on its private container interface at the configured port, expose Streamable HTTP at /mcp, read its account credentials from its env file, and annotate approved tools as read-only. The gateway does not depend on a third-party registry or dynamically install packages. Tool annotations are not a security guarantee: review each tool and scope the provider token independently. Tool discovery currently uses the first page of upstream results. No arbitrary commands, admin tools, or write tools are exposed.
+
+## Security
+
+Containers run without root privileges, added capabilities, host mounts other than the gateway's non-secret read-only routing config, or Docker socket access. Each account has an independent network; all have outbound access. This is defense in depth, not VM isolation. Social content is untrusted and may contain manipulative instructions; never let it authorize actions. See SECURITY.md. Keep financial integrations separate.
+
+The MCP package is pinned; full transitive hash locking and base image digest pinning are tracked separately. CI runs unit tests, container discovery and dependency auditing. Real account credentials and the OpenAI tunnel must be validated on your machine.
+
+See CONTRIBUTING.md for issue → branch → PR development workflow.

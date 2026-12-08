@@ -3,6 +3,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server.py .
+COPY server.py gateway.py entrypoint.py .
 USER 65532:65532
-ENTRYPOINT ["python", "/app/server.py"]
+ENTRYPOINT ["python", "/app/entrypoint.py"]

@@ -11,16 +11,38 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: |
-          cp .env.example .env
-          docker compose config --quiet
-          docker compose build
-      - run: |
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | docker compose run --rm -T mcp | tee /tmp/mcp-result.jsonl
-          python -c 'import json; assert any(x.get("id")==1 and "result" in x for x in map(json.loads,open("/tmp/mcp-result.jsonl")))'
+      - name: Configure and build containers
+        run: |
+          cat > accounts.toml <<'CONFIG'
+          [accounts.first]
+          provider = "bluesky"
+          enabled = true
+          env_file = ".env.first"
+          tools = ["bluesky_author_feed"]
+          [accounts.second]
+          provider = "bluesky"
+          enabled = true
+          env_file = ".env.second"
+          tools = ["bluesky_author_feed"]
+          [accounts.third]
+          provider = "mastodon"
+          enabled = true
+          env_file = ".env.third"
+          tools = ["mastodon_home"]
+          CONFIG
+          touch .env.first .env.second .env.third
+          python configure.py
+          docker compose -f compose.generated.json --profile gateway config --quiet
+          docker compose -f compose.generated.json --profile gateway build
+      - name: Gateway integration smoke test
+        run: python tests/gateway_smoke.py
+      - if: always()
+        run: docker compose -f compose.generated.json --profile gateway down --remove-orphans || true
       - run: pip install pip-audit && pip-audit -r requirements.txt
