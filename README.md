@@ -14,6 +14,11 @@ Each enabled alias gets its own container, credentials and Docker network. The g
 
 ## Run v1
 
+For guided setup, tell your agent **"Let's add a Bluesky account"**, **"Let's add
+a Mastodon account"**, or **"Let's add a new provider"**. Start with the
+[onboarding runbooks](docs/runbooks/README.md). They include local commands,
+browser handoffs for sensitive steps, account verification, and removal.
+
 Prerequisites: Python 3.11+, Docker Engine/Desktop and Docker Compose 2.30+ (raw env file support), and an always-on host.
 
 ```sh
