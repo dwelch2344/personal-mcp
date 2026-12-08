@@ -1,5 +1,7 @@
 # Personal MCP
 
+[![CI](https://github.com/dwelch2344/personal-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/dwelch2344/personal-mcp/actions/workflows/ci.yml)
+
 A private-by-default, self-hosted MCP gateway for your personal accounts. Run it on an always-on Mac or Linux machine and connect ChatGPT through OpenAI Secure MCP Tunnel. Add as many independent account instances as you need without changing code.
 
 ## Supported providers
@@ -64,6 +66,6 @@ See `accounts.example.toml` for the custom MCP template. Use an independently re
 
 Containers run without root privileges, added capabilities, host mounts other than the gateway's non-secret read-only routing config, or Docker socket access. Each account has an independent network; all have outbound access. This is defense in depth, not VM isolation. Social content is untrusted and may contain manipulative instructions; never let it authorize actions. See SECURITY.md. Keep financial integrations separate.
 
-The MCP package is pinned; full transitive hash locking and base image digest pinning are tracked separately. CI runs unit tests, container discovery and dependency auditing. Real account credentials and the OpenAI tunnel must be validated on your machine.
+Runtime package versions, base image digest and CI action commits are pinned to the validated build. Cross-platform distribution hash locking is tracked in issue #6. CI runs unit tests, container discovery and dependency auditing. Real account credentials and the OpenAI tunnel must be validated on your machine.
 
 See CONTRIBUTING.md for issue → branch → PR development workflow.
